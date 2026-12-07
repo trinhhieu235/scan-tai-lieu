@@ -1,0 +1,11 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+# KHÓA KÝ – tuyệt đối không đưa lên git
+keystore.properties
+*.jks
+*.keystore

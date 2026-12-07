@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Scan Tài Liệu</string>
+    <string name="empty_hint">Bấm “Chụp trang” để bắt đầu.\n\n• Khung mép giấy được nhận tự động; bấm “Cắt” để kéo 4 góc bằng tay.\n• Có thể chụp nhiều trang liên tiếp hoặc lấy ảnh từ thư viện.\n• Trang được tự xoay thẳng; chế độ làm trắng giữ nguyên con dấu, dấu giáp lai.</string>
+    <string name="scan">Chụp trang</string>
+    <string name="export">Xuất PDF</string>
+    <string name="mode_original">Ảnh gốc</string>
+    <string name="mode_whiten">Làm trắng</string>
+    <string name="mode_bw">Đen trắng</string>
+    <string name="strength">Độ trắng</string>
+    <string name="straighten">Tự làm thẳng</string>
+    <string name="rotate_left">⟲ Xoay</string>
+    <string name="rotate_right">Xoay ⟳</string>
+    <string name="apply_all">Áp dụng mọi trang</string>
+    <string name="delete">Xóa trang</string>
+    <string name="confirm_delete">Xóa trang này khỏi tài liệu?</string>
+    <string name="applied_all">Đã áp dụng chế độ cho tất cả các trang</string>
+    <string name="page_info">Trang %1$d/%2$d</string>
+    <string name="exporting">Đang tạo PDF… trang %1$d/%2$d</string>
+    <string name="wait_analyze">Đang phân tích trang, vui lòng đợi vài giây…</string>
+    <string name="saved_title">Đã lưu PDF</string>
+    <string name="saved_message">File đã lưu vào thư mục Download/%1$s:\n%2$s</string>
+    <string name="open">Mở</string>
+    <string name="share">Chia sẻ</string>
+    <string name="new_doc">Tài liệu mới</string>
+    <string name="no_app">Không có ứng dụng phù hợp để mở</string>
+    <string name="scan_error">Không mở được trình quét: %1$s</string>
+    <string name="import_error">Lỗi nhập ảnh: %1$s</string>
+    <string name="export_error">Lỗi xuất PDF: %1$s</string>
+</resources>
