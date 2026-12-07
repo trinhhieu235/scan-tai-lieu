@@ -3,76 +3,55 @@ package vn.appscan.scanner.core
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.awt.BasicStroke
-import java.awt.Color
-import java.awt.Font
-import java.awt.RenderingHints
-import java.awt.image.BufferedImage
-import java.io.ByteArrayOutputStream
-import java.io.File
-import javax.imageio.ImageIO
 import kotlin.math.abs
+import kotlin.math.hypot
 
 /**
- * Kiểm thử lõi trên ảnh tổng hợp: giấy ngả vàng + bóng đổ, chữ đen, con dấu đỏ,
- * dấu giáp lai đỏ cắt ở mép phải, chữ ký mực xanh.
+ * Kiểm thử lõi trên ảnh tổng hợp (vẽ bằng Kotlin thuần, không dùng java.awt vì Android unit test không có):
+ * giấy ngả vàng + bóng đổ, các dòng "chữ" đen, con dấu đỏ, dấu giáp lai đỏ cắt ở mép phải, chữ ký mực xanh.
  */
 class DocEnhancerTest {
 
-    private val outDir: File? = System.getProperty("outDir")?.let { File(it).apply { mkdirs() } }
+    private val W = 1240
+    private val H = 1754
 
-    private fun synthetic(w: Int = 1240, h: Int = 1754): BufferedImage {
-        val bi = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
-        val g = bi.createGraphics()
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
-        // giấy ngả vàng + bóng đổ gradient từ trái sang phải
-        for (x in 0 until w) {
-            val shade = 1f - 0.45f * (1f - x / w.toFloat())
-            g.color = Color((235 * shade).toInt(), (228 * shade).toInt(), (205 * shade).toInt())
-            g.drawLine(x, 0, x, h)
+    private fun synthetic(): DocEnhancer.Image {
+        val px = IntArray(W * H)
+        for (y in 0 until H) for (x in 0 until W) {
+            val shade = 1f - 0.45f * (1f - x / W.toFloat())
+            px[y * W + x] = DocEnhancer.argb((235 * shade).toInt(), (228 * shade).toInt(), (205 * shade).toInt())
         }
-        g.color = Color(25, 25, 30)
-        g.font = Font("Serif", Font.PLAIN, 30)
-        var y = 140
-        repeat(36) { i ->
-            g.drawString("Dong van ban so ${i + 1}: CONG HOA XA HOI CHU NGHIA VIET NAM doc lap", 90, y)
+        fun rect(x0: Int, y0: Int, x1: Int, y1: Int, c: Int) {
+            for (y in maxOf(0, y0) until minOf(H, y1)) for (x in maxOf(0, x0) until minOf(W, x1)) px[y * W + x] = c
+        }
+        fun ring(cx: Int, cy: Int, r: Float, th: Float, c: Int) {
+            for (y in 0 until H) for (x in 0 until W) {
+                if (abs(hypot((x - cx).toFloat(), (y - cy).toFloat()) - r) <= th / 2) px[y * W + x] = c
+            }
+        }
+        val ink = DocEnhancer.argb(25, 25, 30)
+        // 36 dòng chữ: chuỗi "từ" là các khối nét đứng/ngang
+        var y = 112
+        repeat(36) { line ->
+            var x = 90
+            var k = line
+            while (x < 1100) {
+                val wordLen = 30 + (k * 37 % 70)
+                var cx = x
+                while (cx < x + wordLen) { rect(cx, y, cx + 3, y + 24, ink); rect(cx, y + 20, cx + 12, y + 24, ink); cx += 15 }
+                x += wordLen + 18; k++
+            }
             y += 42
         }
-        // con dấu đỏ tròn
-        g.color = Color(205, 40, 50)
-        g.stroke = BasicStroke(7f)
-        g.drawOval(700, 1250, 300, 300)
-        g.stroke = BasicStroke(3f)
-        g.drawOval(735, 1285, 230, 230)
-        g.font = Font("SansSerif", Font.BOLD, 34)
-        g.drawString("UBND XA", 770, 1410)
-        // dấu giáp lai: nửa con dấu ở mép phải
-        g.stroke = BasicStroke(7f)
-        g.drawOval(w - 120, 600, 240, 240)
-        // chữ ký mực xanh
-        g.color = Color(30, 60, 170)
-        g.stroke = BasicStroke(3f)
-        g.drawArc(300, 1350, 200, 120, 10, 300)
-        g.drawLine(280, 1470, 560, 1380)
-        g.dispose()
-        return bi
-    }
-
-    private fun toImage(bi: BufferedImage): DocEnhancer.Image {
-        val px = IntArray(bi.width * bi.height)
-        bi.getRGB(0, 0, bi.width, bi.height, px, 0, bi.width)
-        return DocEnhancer.Image(px, bi.width, bi.height)
-    }
-
-    private fun toBi(img: DocEnhancer.Image): BufferedImage {
-        val bi = BufferedImage(img.w, img.h, BufferedImage.TYPE_INT_RGB)
-        bi.setRGB(0, 0, img.w, img.h, img.px, 0, img.w)
-        return bi
-    }
-
-    private fun save(img: DocEnhancer.Image, name: String) {
-        outDir?.let { ImageIO.write(toBi(img), "png", File(it, name)) }
+        val red = DocEnhancer.argb(205, 40, 50)
+        ring(850, 1400, 150f, 7f, red)
+        ring(850, 1400, 115f, 3f, red)
+        rect(770, 1385, 930, 1395, red)
+        ring(W, 720, 120f, 7f, red) // dấu giáp lai
+        val blue = DocEnhancer.argb(30, 60, 170)
+        ring(400, 1410, 60f, 3f, blue)
+        for (t in 0..280) { val xx = 280 + t; val yy = 1470 - t * 90 / 280; rect(xx, yy, xx + 2, yy + 3, blue) }
+        return DocEnhancer.Image(px, W, H)
     }
 
     private fun rgb(img: DocEnhancer.Image, x: Int, y: Int): Triple<Int, Int, Int> {
@@ -80,7 +59,6 @@ class DocEnhancerTest {
         return Triple((c shr 16) and 255, (c shr 8) and 255, c and 255)
     }
 
-    /** Đếm điểm "đỏ rõ" trong vùng con dấu. */
     private fun redCount(img: DocEnhancer.Image, x0: Int, y0: Int, x1: Int, y1: Int): Int {
         var n = 0
         for (y in y0 until y1) for (x in x0 until x1) {
@@ -92,93 +70,77 @@ class DocEnhancerTest {
 
     @Test
     fun whitenKeepsStampsAndWhitensPaper() {
-        val src = toImage(synthetic())
-        save(src, "0_goc.png")
+        val src = synthetic()
         val origRed = redCount(src, 690, 1240, 1010, 1560)
-        val origEdge = redCount(src, src.w - 130, 590, src.w, 850)
-        for (mode in listOf(FilterMode.WHITEN, FilterMode.BW)) {
-            for (s in listOf(0f, 0.5f, 1f)) {
-                val out = DocEnhancer.enhance(src, mode, s)
-                save(out, "1_${mode.name.lowercase()}_$s.png")
-                val red = redCount(out, 690, 1240, 1010, 1560)
-                val edge = redCount(out, out.w - 130, 590, out.w, 850)
-                println("$mode s=$s: dau tron ${red}/$origRed, giap lai ${edge}/$origEdge")
-                assertTrue("con dấu bị mất ($mode,$s): $red/$origRed", red >= origRed * 0.85)
-                assertTrue("dấu giáp lai bị mất ($mode,$s): $edge/$origEdge", edge >= origEdge * 0.85)
-                // nền giấy chỗ tối nhất (bóng đổ, trái) phải thành trắng
-                val (r, g, b) = rgb(out, 40, 60)
-                assertTrue("nền chưa trắng: $r,$g,$b", r > 235 && g > 235 && b > 235)
-                // chữ đen vẫn đen và không bị nhuộm màu
-                var dark = 0
-                for (y in 112..146) for (x in 90..700) {
-                    val (rr, gg, bb) = rgb(out, x, y)
-                    if (rr < 90 && abs(rr - bb) < 30) dark++
-                }
-                assertTrue("chữ bị mất ($mode,$s): $dark", dark > 1500)
-                // chữ ký xanh giữ màu
-                var blue = 0
-                for (y in 1340..1480) for (x in 270..570) {
-                    val (rr, _, bb) = rgb(out, x, y)
-                    if (bb - rr > 60) blue++
-                }
-                assertTrue("chữ ký xanh bị mất ($mode,$s): $blue", blue > 500)
+        val origEdge = redCount(src, W - 130, 590, W, 850)
+        assertTrue(origRed > 3000 && origEdge > 1000)
+        for (mode in listOf(FilterMode.WHITEN, FilterMode.BW)) for (s in listOf(0f, 0.5f, 1f)) {
+            val out = DocEnhancer.enhance(src, mode, s)
+            val red = redCount(out, 690, 1240, 1010, 1560)
+            val edge = redCount(out, W - 130, 590, W, 850)
+            println("$mode s=$s: dau tron $red/$origRed, giap lai $edge/$origEdge")
+            assertTrue("con dấu bị mất ($mode,$s): $red/$origRed", red >= origRed * 0.85)
+            assertTrue("dấu giáp lai bị mất ($mode,$s): $edge/$origEdge", edge >= origEdge * 0.85)
+            val (r, g, b) = rgb(out, 40, 60)
+            assertTrue("nền chưa trắng: $r,$g,$b", r > 235 && g > 235 && b > 235)
+            var dark = 0
+            for (yy in 112..136) for (xx in 90..700) {
+                val (rr, _, bb) = rgb(out, xx, yy)
+                if (rr < 90 && abs(rr - bb) < 30) dark++
             }
+            assertTrue("chữ bị mất ($mode,$s): $dark", dark > 1500)
+            var blueN = 0
+            for (yy in 1340..1480) for (xx in 270..570) {
+                val (rr, _, bb) = rgb(out, xx, yy)
+                if (bb - rr > 60) blueN++
+            }
+            assertTrue("chữ ký xanh bị mất ($mode,$s): $blueN", blueN > 300)
         }
     }
 
     @Test
     fun deskewDetectsAndFixesTilt() {
-        val src = toImage(synthetic())
+        val src = synthetic()
+        assertEquals(0f, DocEnhancer.estimateSkew(src), 0.01f)
         for (tilt in listOf(-4f, -1.5f, 2.5f, 6f)) {
             val tilted = DocEnhancer.rotate(src, tilt)
             val est = DocEnhancer.estimateSkew(tilted)
-            println("nghiêng $tilt -> ước lượng $est")
-            // xoay ảnh nghiêng theo góc ước lượng phải đưa về ~0
+            println("nghieng $tilt -> uoc luong $est")
             assertEquals("tilt $tilt", -tilt, est, 0.35f)
-            val fixed = DocEnhancer.rotate(tilted, est)
-            assertEquals(0f, DocEnhancer.estimateSkew(fixed), 0.35f)
-            if (tilt == 2.5f) { save(tilted, "2_nghieng.png"); save(DocEnhancer.enhance(fixed, FilterMode.WHITEN), "2_da_lam_thang.png") }
+            assertEquals(0f, DocEnhancer.estimateSkew(DocEnhancer.rotate(tilted, est)), 0.35f)
         }
-        assertEquals(0f, DocEnhancer.estimateSkew(src), 0.01f)
     }
 
     @Test
     fun rotate90Clockwise() {
-        // ảnh 3x2: điểm (0,0) đỏ -> sau xoay phải 90° nằm ở góc trên phải
         val px = IntArray(6) { -1 }
         px[0] = DocEnhancer.argb(255, 0, 0)
         val r = DocEnhancer.rotate90(DocEnhancer.Image(px, 3, 2), 1)
         assertEquals(2, r.w); assertEquals(3, r.h)
         assertEquals(DocEnhancer.argb(255, 0, 0), r.px[1])
-        val back = DocEnhancer.rotate90(r, 3)
-        assertTrue(back.px.contentEquals(px))
+        assertTrue(DocEnhancer.rotate90(r, 3).px.contentEquals(px))
     }
 
     @Test
     fun pdfIsWellFormed() {
-        val pages = listOf(FilterMode.ORIGINAL, FilterMode.WHITEN, FilterMode.BW).map { m ->
-            val img = DocEnhancer.enhance(toImage(synthetic()), m, 0.5f)
-            val bos = ByteArrayOutputStream()
-            ImageIO.write(toBi(img), "jpg", bos)
-            PdfJpegWriter.JpegPage(bos.toByteArray(), img.w, img.h)
-        } + run {
-            // trang ngang
-            val img = DocEnhancer.rotate90(toImage(synthetic()), 1)
-            val bos = ByteArrayOutputStream(); ImageIO.write(toBi(img), "jpg", bos)
-            PdfJpegWriter.JpegPage(bos.toByteArray(), img.w, img.h)
-        }
+        // nội dung JPEG giả: chỉ kiểm tra cấu trúc PDF (xref, số trang, khổ ngang/dọc)
+        val fake = ByteArray(1000) { it.toByte() }
+        val pages = listOf(
+            PdfJpegWriter.JpegPage(fake, 1240, 1754),
+            PdfJpegWriter.JpegPage(fake, 1754, 1240),
+            PdfJpegWriter.JpegPage(fake, 800, 800),
+        )
         val bytes = PdfJpegWriter.toBytes(pages)
-        outDir?.let { File(it, "3_mau.pdf").writeBytes(bytes) }
         val s = String(bytes, Charsets.ISO_8859_1)
         assertTrue(s.startsWith("%PDF-1.4"))
-        assertTrue(s.contains("/Count 4"))
-        // kiểm tra bảng xref trỏ đúng vị trí object
+        assertTrue(s.contains("/Count 3"))
+        assertTrue(s.contains("/MediaBox [0 0 841.89 595.28]"))
         val xrefPos = s.substringAfterLast("startxref\n").substringBefore("\n").trim().toInt()
         assertTrue(s.startsWith("xref", xrefPos))
         val entries = s.substring(xrefPos).lines().drop(3).takeWhile { it.endsWith(" n ") }
+        assertEquals(11, entries.size)
         entries.forEachIndexed { i, e ->
-            val off = e.substring(0, 10).toInt()
-            assertTrue("obj ${i + 1}", s.startsWith("${i + 1} 0 obj", off))
+            assertTrue("obj ${i + 1}", s.startsWith("${i + 1} 0 obj", e.substring(0, 10).toInt()))
         }
     }
 }
